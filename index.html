@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>pez.sh status</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --bg-card: #1a1d27;
+      --bg-banner-ok: #0d2818;
+      --bg-banner-warn: #2a1f0a;
+      --bg-banner-down: #2a0d0d;
+      --border: #2a2d3a;
+      --text: #e8eaf0;
+      --text-muted: #7a7f99;
+      --green: #22c55e;
+      --green-bg: #0d2818;
+      --red: #ef4444;
+      --red-bg: #2a0d0d;
+      --yellow: #f59e0b;
+      --yellow-bg: #2a1f0a;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 20px 0;
+    }
+
+    .header-inner {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+
+    .logo span {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .header-time {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 32px 24px 64px;
+    }
+
+    .banner {
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin-bottom: 36px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border: 1px solid transparent;
+    }
+
+    .banner.operational {
+      background: var(--bg-banner-ok);
+      border-color: #166534;
+    }
+
+    .banner.degraded {
+      background: var(--bg-banner-warn);
+      border-color: #92400e;
+    }
+
+    .banner.outage {
+      background: var(--bg-banner-down);
+      border-color: #991b1b;
+    }
+
+    .banner-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .banner.operational .banner-icon { background: #166534; }
+    .banner.degraded .banner-icon { background: #92400e; }
+    .banner.outage .banner-icon { background: #991b1b; }
+
+    .banner-text h2 {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .banner.operational .banner-text h2 { color: var(--green); }
+    .banner.degraded .banner-text h2 { color: var(--yellow); }
+    .banner.outage .banner-text h2 { color: var(--red); }
+
+    .banner-text p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .banner-uptime {
+      margin-left: auto;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .banner-uptime .uptime-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--green);
+      line-height: 1;
+    }
+
+    .banner-uptime .uptime-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .banner.degraded .banner-uptime .uptime-value,
+    .banner.outage .banner-uptime .uptime-value {
+      color: var(--yellow);
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .services-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .service-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      transition: border-color 0.15s;
+    }
+
+    .service-card:hover {
+      border-color: #3a3f55;
+    }
+
+    .service-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .service-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .service-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .service-uptime {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.operational {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    .dot.degraded {
+      background: var(--red);
+      box-shadow: 0 0 6px var(--red);
+    }
+
+    .dot.unknown {
+      background: var(--text-muted);
+    }
+
+    .status-badge.operational { color: var(--green); }
+    .status-badge.degraded { color: var(--red); }
+    .status-badge.unknown { color: var(--text-muted); }
+
+    /* Timeline */
+    .timeline-wrap {
+      margin-top: 2px;
+    }
+
+    .timeline {
+      display: flex;
+      gap: 1px;
+      height: 26px;
+    }
+
+    .timeline-block {
+      flex: 1;
+      min-width: 0;
+      border-radius: 2px;
+      cursor: default;
+      position: relative;
+      transition: opacity 0.1s;
+    }
+
+    .timeline-block:hover {
+      opacity: 1 !important;
+      z-index: 1;
+    }
+
+    .timeline-block.up    { background: #16a34a; opacity: 0.85; }
+    .timeline-block.down  { background: var(--red); opacity: 0.85; }
+    .timeline-block.partial { background: var(--yellow); opacity: 0.85; }
+    .timeline-block.none  { background: #2a2d3a; }
+
+    /* CSS tooltip */
+    .timeline-block::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e2130;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 11px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.1s;
+      z-index: 20;
+    }
+
+    .timeline-block:hover::after {
+      opacity: 1;
+    }
+
+    .timeline-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 4px;
+    }
+
+    .timeline-labels span {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 48px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+    }
+
+    .footer a:hover {
+      color: var(--text);
+    }
+
+    .loading {
+      text-align: center;
+      padding: 60px 0;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    @media (max-width: 600px) {
+      .header-inner { flex-direction: column; align-items: flex-start; gap: 4px; }
+      .banner-uptime { display: none; }
+      .service-uptime { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="logo">pez.sh <span>/ status</span></div>
+      <div class="header-time" id="current-time"></div>
+    </div>
+  </header>
+
+  <main>
+    <div id="banner" class="banner operational">
+      <div class="banner-icon">✓</div>
+      <div class="banner-text">
+        <h2 id="banner-title">Loading...</h2>
+        <p id="banner-updated">Fetching status...</p>
+      </div>
+      <div class="banner-uptime" id="banner-uptime" style="display:none">
+        <div class="uptime-value" id="banner-uptime-value">—</div>
+        <div class="uptime-label">90-day uptime</div>
+      </div>
+    </div>
+
+    <div class="section-title">Services</div>
+    <div id="services-list" class="services-list">
+      <div class="loading">Loading service status...</div>
+    </div>
+  </main>
+
+  <div class="footer">
+    <p>Updates every 60 seconds &middot; <a href="https://github.com/RWejlgaard/pez-status">Source</a></p>
+  </div>
+
+  <script>
+    function updateClock() {
+      const el = document.getElementById('current-time');
+      const now = new Date();
+      el.textContent = now.toUTCString().replace('GMT', 'UTC');
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // ── History helpers ──────────────────────────────────────────────
+
+    // Convert hours array (2160 entries) into 90 daily buckets
+    // Returns array of 90 strings: 'up' | 'down' | 'partial' | 'none'
+    function hoursToDays(hoursArr) {
+      const days = [];
+      for (let d = 0; d < 90; d++) {
+        const slice = hoursArr.slice(d * 24, d * 24 + 24);
+        const valid = slice.filter(h => h !== null && h !== undefined);
+        if (valid.length === 0) {
+          days.push('none');
+        } else {
+          const upCount = valid.filter(h => h === 1).length;
+          const ratio = upCount / valid.length;
+          if (ratio === 1)        days.push('up');
+          else if (ratio === 0)   days.push('down');
+          else                    days.push('partial');
+        }
+      }
+      return days;
+    }
+
+    // Format a Date as "Mon DD" in UTC
+    function fmtDay(date) {
+      return date.toLocaleDateString('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    }
+
+    // Build tooltip text for day index d (0=oldest, 89=today)
+    function dayLabel(d) {
+      const now = new Date();
+      const daysAgo = 89 - d;
+      const date = new Date(Date.UTC(
+        now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()
+      ) - daysAgo * 86400000);
+      return fmtDay(date);
+    }
+
+    // ── Render ───────────────────────────────────────────────────────
+
+    let historyData = null;
+
+    function renderStatus(status, history) {
+      const banner     = document.getElementById('banner');
+      const bannerTitle   = document.getElementById('banner-title');
+      const bannerUpdated = document.getElementById('banner-updated');
+      const bannerUptimeEl = document.getElementById('banner-uptime');
+      const bannerUptimeVal = document.getElementById('banner-uptime-value');
+      const list = document.getElementById('services-list');
+
+      // Overall banner state
+      const overall = status.overall || 'unknown';
+      banner.className = 'banner ' + (overall === 'operational' ? 'operational' : overall === 'degraded' ? 'degraded' : 'outage');
+      const icons = { operational: '✓', degraded: '✕', outage: '✕' };
+      banner.querySelector('.banner-icon').textContent = icons[overall] || '?';
+
+      const titles = {
+        operational: 'All Systems Operational',
+        degraded:    'Some Systems Degraded',
+        outage:      'Major Outage'
+      };
+      bannerTitle.textContent = titles[overall] || 'Unknown';
+
+      if (status.updated) {
+        const updated = new Date(status.updated);
+        bannerUpdated.textContent = 'Last updated ' + updated.toUTCString().replace('GMT', 'UTC');
+      }
+
+      // Overall uptime from history
+      if (history && history.services) {
+        const percents = Object.values(history.services)
+          .map(s => s.uptime_percent)
+          .filter(p => p !== null && p !== undefined);
+        if (percents.length > 0) {
+          const avg = percents.reduce((a, b) => a + b, 0) / percents.length;
+          bannerUptimeVal.textContent = avg.toFixed(2) + '%';
+          bannerUptimeEl.style.display = '';
+        }
+      }
+
+      // Services list
+      list.innerHTML = '';
+      (status.services || []).forEach(svc => {
+        const svcHistory = history && history.services && history.services[svc.name];
+
+        const card = document.createElement('div');
+        card.className = 'service-card';
+
+        // Header row
+        const header = document.createElement('div');
+        header.className = 'service-header';
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'service-name';
+        nameEl.textContent = svc.name;
+
+        const meta = document.createElement('div');
+        meta.className = 'service-meta';
+
+        // Uptime %
+        if (svcHistory && svcHistory.uptime_percent !== null && svcHistory.uptime_percent !== undefined) {
+          const uptimeEl = document.createElement('div');
+          uptimeEl.className = 'service-uptime';
+          uptimeEl.textContent = svcHistory.uptime_percent.toFixed(2) + '% uptime';
+          meta.appendChild(uptimeEl);
+        }
+
+        // Live status badge
+        const badge = document.createElement('div');
+        badge.className = 'status-badge ' + (svc.status || 'unknown');
+        const dot = document.createElement('div');
+        dot.className = 'dot ' + (svc.status || 'unknown');
+        const statusText = document.createElement('span');
+        statusText.textContent = svc.status === 'operational' ? 'Operational' : svc.status === 'degraded' ? 'Degraded' : 'Unknown';
+        badge.appendChild(dot);
+        badge.appendChild(statusText);
+        meta.appendChild(badge);
+
+        header.appendChild(nameEl);
+        header.appendChild(meta);
+        card.appendChild(header);
+
+        // Timeline
+        if (svcHistory && svcHistory.hours) {
+          const days = hoursToDays(svcHistory.hours);
+
+          const wrap = document.createElement('div');
+          wrap.className = 'timeline-wrap';
+
+          const timeline = document.createElement('div');
+          timeline.className = 'timeline';
+
+          days.forEach((state, d) => {
+            const block = document.createElement('div');
+            block.className = 'timeline-block ' + state;
+            const label = dayLabel(d);
+            const stateLabel = state === 'up' ? 'Up' : state === 'down' ? 'Down' : state === 'partial' ? 'Partial' : 'No data';
+            block.setAttribute('data-tip', label + ' — ' + stateLabel);
+            timeline.appendChild(block);
+          });
+
+          const labels = document.createElement('div');
+          labels.className = 'timeline-labels';
+          const oldLabel = document.createElement('span');
+          oldLabel.textContent = '90 days ago';
+          const nowLabel = document.createElement('span');
+          nowLabel.textContent = 'Today';
+          labels.appendChild(oldLabel);
+          labels.appendChild(nowLabel);
+
+          wrap.appendChild(timeline);
+          wrap.appendChild(labels);
+          card.appendChild(wrap);
+        }
+
+        list.appendChild(card);
+      });
+    }
+
+    // ── Fetch ────────────────────────────────────────────────────────
+
+    function fetchAll() {
+      const statusP  = fetch('status.json?_='  + Date.now()).then(r => r.json());
+      const historyP = fetch('history.json?_=' + Date.now())
+        .then(r => r.json())
+        .catch(() => null);  // history may not exist yet
+
+      Promise.all([statusP, historyP])
+        .then(([status, history]) => renderStatus(status, history))
+        .catch(err => {
+          console.error('Failed to fetch status:', err);
+          document.getElementById('banner-title').textContent   = 'Status Unavailable';
+          document.getElementById('banner-updated').textContent = 'Could not fetch status data';
+        });
+    }
+
+    fetchAll();
+    setInterval(fetchAll, 30000);
+  </script>
+</body>
+</html>
